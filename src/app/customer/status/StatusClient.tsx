@@ -22,7 +22,9 @@ import {
   smartDateTime,
 } from "@/lib/format";
 import { orderItemMeta } from "@/lib/orderItems";
+import { isAwaitingXenditPayment } from "@/lib/orderLifecycle";
 import { fetchPortalApi } from "@/lib/portalPrefetch";
+import { preloadPortalRouteCode } from "@/lib/preloadPortalRouteCode";
 
 const steps = [
   { label: "Order placed", icon: "receipt" as const },
@@ -332,6 +334,10 @@ export function StatusClient({
     );
   }
 
+  const awaitingGcash = isAwaitingXenditPayment(order);
+  const paymentHref = `/customer/payment?id=${order.id}&table=${order.table_number}`;
+  const preloadPayment = () => void preloadPortalRouteCode("customer", paymentHref);
+
   return (
     <div>
       <Link href="/customer/orders" className="back-link">
@@ -344,15 +350,17 @@ export function StatusClient({
               ? "Order automatically cancelled."
               : order.status === "cancelled"
                 ? "Order cancelled."
-                : order.status === "ready"
-              ? "Your order has been served."
-              : order.status === "completed"
-                ? "Order received. Thank you."
-                : order.status === "preparing"
-                  ? "A little patience, a lot of care."
-                  : order.status === "confirmed"
-                    ? "You're in the queue."
-                    : "We have your order."}
+                 : awaitingGcash
+                   ? "Awaiting GCash payment."
+                   : order.status === "ready"
+                     ? "Your order has been served."
+                     : order.status === "completed"
+                       ? "Order received. Thank you."
+                       : order.status === "preparing"
+                         ? "A little patience, a lot of care."
+                         : order.status === "confirmed"
+                           ? "You're in the queue."
+                           : "We have your order."}
           </h1>
         </div>
       </div>
@@ -444,7 +452,9 @@ export function StatusClient({
                 </div>
               ) : null}
               <p>
-                {order.queue_number
+                {awaitingGcash
+                  ? "Your order will enter the queue once Xendit confirms your GCash payment automatically. No screenshot is needed."
+                  : order.queue_number
                   ? order.status === "ready"
                     ? "Your order has been served and is waiting for you."
                     : order.status === "completed"
@@ -466,29 +476,31 @@ export function StatusClient({
             </div>
           </div>
 
-          <div className="status-progress card">
-            <div className="status-steps">
-              {steps.map((step, index) => {
-                const state = stepState[index];
-                return (
-                  <div className={`status-step ${state}`} key={step.label}>
-                    <div className="step-dot">
-                      {state === "current" ? (
-                        <span className="pulse" />
-                      ) : (
-                        <Icon name={step.icon} />
-                      )}
+          {!awaitingGcash && (
+            <div className="status-progress card">
+              <div className="status-steps">
+                {steps.map((step, index) => {
+                  const state = stepState[index];
+                  return (
+                    <div className={`status-step ${state}`} key={step.label}>
+                      <div className="step-dot">
+                        {state === "current" ? (
+                          <span className="pulse" />
+                        ) : (
+                          <Icon name={step.icon} />
+                        )}
+                      </div>
+                      <span>
+                        {order.status === "completed" && step.label === "Served"
+                          ? "Received"
+                          : step.label}
+                      </span>
                     </div>
-                    <span>
-                      {order.status === "completed" && step.label === "Served"
-                        ? "Received"
-                        : step.label}
-                    </span>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {order.status === "ready" && (
             <div className="receive-confirm-card">
@@ -531,6 +543,17 @@ export function StatusClient({
           )}
 
           <div className="status-actions">
+            {awaitingGcash && (
+              <Link
+                href={paymentHref}
+                className="btn btn-primary"
+                onMouseEnter={preloadPayment}
+                onFocus={preloadPayment}
+                onTouchStart={preloadPayment}
+              >
+                Resume GCash checkout <Icon name="arrow-right" className="icon-sm" />
+              </Link>
+            )}
             <Link
               href={`/customer/waiter?table=${initialTable}&order=${order.id}`}
               className="btn btn-outline"

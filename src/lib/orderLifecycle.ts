@@ -15,6 +15,15 @@ export function canCustomerCancelOrder(order: Pick<Order, "status" | "payment_st
     (order.status === "pending" || order.status === "payment_pending");
 }
 
+export function isAwaitingXenditPayment(
+  order: Pick<Order, "status" | "payment_status" | "payment_method" | "payment_proof_url">
+): boolean {
+  return order.payment_method === "gcash" &&
+    !order.payment_proof_url &&
+    order.payment_status === "pending" &&
+    (order.status === "pending" || order.status === "payment_pending");
+}
+
 export function needsPaymentReview(
   order: Pick<Order, "payment_status" | "status" | "payment_method" | "payment_proof_url">
 ): boolean {

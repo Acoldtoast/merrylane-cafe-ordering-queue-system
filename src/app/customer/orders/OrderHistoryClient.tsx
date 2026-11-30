@@ -6,8 +6,9 @@ import { Icon } from "@/components/Icons";
 import { CustomerPageSkeleton } from "@/components/CustomerPageSkeleton";
 import { useCustomer } from "@/components/CustomerProvider";
 import { dateTimeLabel, orderTypeLabel, peso, statusLabel } from "@/lib/format";
-import { isCustomerHistoryOrder } from "@/lib/orderLifecycle";
+import { isAwaitingXenditPayment, isCustomerHistoryOrder } from "@/lib/orderLifecycle";
 import { fetchPortalApi, prefetchPortalRouteData } from "@/lib/portalPrefetch";
+import { preloadPortalRouteCode } from "@/lib/preloadPortalRouteCode";
 import { useRealtimeRefresh } from "@/lib/usePolling";
 import type { Order } from "@/lib/types";
 
@@ -147,57 +148,55 @@ export function OrderHistoryClient() {
 
       {visibleOrders.length ? (
         <div className="order-history-list">
-          {visibleOrders.map((order) => (
-            <Link
-              className="card order-history-card"
-              href={`/customer/status?id=${order.id}&table=${order.table_number}`}
-              onMouseEnter={() =>
-                prefetchPortalRouteData(
-                  "customer",
-                  `/customer/status?id=${order.id}&table=${order.table_number}`
-                )
-              }
-              onFocus={() =>
-                prefetchPortalRouteData(
-                  "customer",
-                  `/customer/status?id=${order.id}&table=${order.table_number}`
-                )
-              }
-              onTouchStart={() =>
-                prefetchPortalRouteData(
-                  "customer",
-                  `/customer/status?id=${order.id}&table=${order.table_number}`
-                )
-              }
-              key={order.id}
-            >
-              <div className="order-history-main">
-                <span className="eyebrow">
-                  Order #{String(order.order_number ?? order.id).padStart(3, "0")} ·{" "}
-                  {orderTypeLabel(order.order_type)}
-                </span>
-                <strong>{dateTimeLabel(order.created_at)}</strong>
-                <span className="order-history-meta">
-                  Table {String(order.table_number).padStart(2, "0")} ·{" "}
-                  {order.items?.length || 0}{" "}
-                  {(order.items?.length || 0) === 1 ? "item" : "items"}
-                </span>
-              </div>
-              <div className="order-history-side">
-                <span className="badge badge-cream">
-                  {order.payment_status === "rejected"
-                     ? "Payment not confirmed"
-                    : order.status === "ready"
-                      ? "Serving · awaiting customer"
-                      : statusLabel(order.status)}
-                </span>
-                <strong>{peso(order.total)}</strong>
-                <span className="order-history-open">
-                  View order <Icon name="chevron-right" className="icon-sm" />
-                </span>
-              </div>
-            </Link>
-          ))}
+          {visibleOrders.map((order) => {
+            const awaitingGcash = isAwaitingXenditPayment(order);
+            const destination = awaitingGcash ? "payment" : "status";
+            const href = `/customer/${destination}?id=${order.id}&table=${order.table_number}`;
+            const prefetchOrder = () => {
+              void preloadPortalRouteCode("customer", href);
+              if (!awaitingGcash) prefetchPortalRouteData("customer", href);
+            };
+
+            return (
+              <Link
+                className="card order-history-card"
+                href={href}
+                onMouseEnter={prefetchOrder}
+                onFocus={prefetchOrder}
+                onTouchStart={prefetchOrder}
+                key={order.id}
+              >
+                <div className="order-history-main">
+                  <span className="eyebrow">
+                    Order #{String(order.order_number ?? order.id).padStart(3, "0")} ·{" "}
+                    {orderTypeLabel(order.order_type)}
+                  </span>
+                  <strong>{dateTimeLabel(order.created_at)}</strong>
+                  <span className="order-history-meta">
+                    Table {String(order.table_number).padStart(2, "0")} ·{" "}
+                    {order.items?.length || 0}{" "}
+                    {(order.items?.length || 0) === 1 ? "item" : "items"}
+                  </span>
+                </div>
+                <div className="order-history-side">
+                  <span className="badge badge-cream">
+                    {order.payment_status === "rejected"
+                      ? "Payment not confirmed"
+                      : awaitingGcash
+                        ? "Awaiting GCash payment"
+                        : order.status === "ready"
+                          ? "Serving · awaiting customer"
+                          : statusLabel(order.status)}
+                  </span>
+                  <strong>{peso(order.total)}</strong>
+                  <span className="order-history-open">
+                    {awaitingGcash ? "Resume GCash checkout" : "View order"}{" "}
+                    <Icon name="chevron-right" className="icon-sm" />
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       ) : (
         <div className="state-card order-history-empty">
@@ -207,7 +206,7 @@ export function OrderHistoryClient() {
           <h2>{view === "orders" ? "No active orders." : "No order history yet."}</h2>
           <p>
             {view === "orders"
-              ? "Orders waiting for payment review or preparation will appear here."
+              ? "Orders waiting for payment or preparation will appear here."
               : "Completed and rejected-payment orders will appear here."}
           </p>
           <Link

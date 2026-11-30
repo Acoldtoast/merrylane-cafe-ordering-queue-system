@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   canCustomerCancelOrder,
+  isAwaitingXenditPayment,
   isCustomerHistoryOrder,
   needsPaymentReview,
   preparationEtaHasPassed,
@@ -35,6 +36,22 @@ test("only submitted GCash receipts and counter orders need payment review", () 
   assert.equal(needsPaymentReview({ ...gcash, payment_proof_url: "receipt" }), true);
   assert.equal(needsPaymentReview({ ...gcash, payment_status: "verified" }), false);
   assert.equal(needsPaymentReview({ ...gcash, payment_method: "counter", status: "pending" }), true);
+});
+
+test("only active unpaid GCash orders without a legacy receipt can resume Xendit checkout", () => {
+  const order = {
+    status: "payment_pending",
+    payment_status: "pending",
+    payment_method: "gcash",
+    payment_proof_url: null,
+  };
+  assert.equal(isAwaitingXenditPayment(order), true);
+  assert.equal(isAwaitingXenditPayment({ ...order, status: "pending" }), true);
+  assert.equal(isAwaitingXenditPayment({ ...order, status: "cancelled" }), false);
+  assert.equal(isAwaitingXenditPayment({ ...order, status: "confirmed", payment_status: "verified" }), false);
+  assert.equal(isAwaitingXenditPayment({ ...order, payment_status: "rejected" }), false);
+  assert.equal(isAwaitingXenditPayment({ ...order, payment_method: "counter" }), false);
+  assert.equal(isAwaitingXenditPayment({ ...order, payment_proof_url: "receipt" }), false);
 });
 
 test("preparation duration stays anchored to the preparing timestamp", () => {

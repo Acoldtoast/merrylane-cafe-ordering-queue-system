@@ -10,7 +10,9 @@ import { useCustomer } from "@/components/CustomerProvider";
 import type { CartItem, Order } from "@/lib/types";
 import { peso, orderTypeLabel } from "@/lib/format";
 import { orderItemMeta } from "@/lib/orderItems";
-import { fetchPortalApi } from "@/lib/portalPrefetch";
+import { isAwaitingXenditPayment } from "@/lib/orderLifecycle";
+import { fetchPortalApi, prefetchPortalRouteData } from "@/lib/portalPrefetch";
+import { preloadPortalRouteCode } from "@/lib/preloadPortalRouteCode";
 import { usePolling } from "@/lib/usePolling";
 
 const GCASH_CHECKOUT_DRAFT_KEY = "merrylane.gcash-checkout.v1";
@@ -409,8 +411,7 @@ export function PaymentClient({
               ? Number(order.balance_due || 0) > 0 &&
                 order.payment_status === "verified" &&
                 !hasPendingBalancePayment
-              : order.payment_method === "gcash" &&
-                 order.payment_status === "pending")
+               : isAwaitingXenditPayment(order))
         );
 
   useEffect(() => {
@@ -438,11 +439,13 @@ export function PaymentClient({
     submitting,
   ]);
 
+  const paymentStatus = payment?.status;
+  const paymentExpiresAt = payment?.expiresAt ?? null;
   const refreshPaymentStatus = useCallback(async () => {
-    if (!activeOrderId || payment?.status !== "pending") return;
+    if (!activeOrderId || paymentStatus !== "pending") return;
     try {
       const kind = balancePayment ? "balance" : "order";
-      const expired = payment.expiresAt !== null && Date.now() >= payment.expiresAt;
+      const expired = paymentExpiresAt !== null && Date.now() >= paymentExpiresAt;
       const paymentResponse = await (expired ? fetch : fetchPortalApi)(
         expired
           ? `/api/orders/${activeOrderId}/xendit-payment`
@@ -513,8 +516,8 @@ export function PaymentClient({
     balancePayment,
     clearCart,
     initialTable,
-    payment?.expiresAt,
-    payment?.status,
+    paymentExpiresAt,
+    paymentStatus,
     router,
     setLastOrderId,
   ]);
@@ -535,9 +538,7 @@ export function PaymentClient({
     ? Math.max(0, Math.min(300, Math.ceil((payment.expiresAt - clock) / 1_000)))
     : null;
   const canSwitchToCash = !balancePayment && Boolean(
-    order?.payment_method === "gcash" && order.payment_status === "pending" &&
-    (order.status === "pending" || order.status === "payment_pending") &&
-    payment?.status === "expired"
+    order && isAwaitingXenditPayment(order) && payment?.status === "expired"
   );
   const switchToCash = async () => {
     if (!canSwitchToCash || submitting || switchingToCash) return;
@@ -565,7 +566,15 @@ export function PaymentClient({
       ? order.balance_due || 0
       : order.total
     : checkoutQuote?.total || 0;
-  const canReturnToCheckout = isNewCheckout;
+  const backHref = balancePayment
+    ? `/customer/status?id=${activeOrderId}&table=${initialTable}`
+    : isNewCheckout
+      ? `/customer/cart?table=${initialTable}`
+      : "/customer/orders";
+  const prefetchBack = () => {
+    void preloadPortalRouteCode("customer", backHref);
+    if (!balancePayment) prefetchPortalRouteData("customer", backHref);
+  };
   const canRetryCreation =
     Boolean(error) &&
     !balancePayment &&
@@ -645,21 +654,22 @@ export function PaymentClient({
   return (
     <div className="pay-card">
       <Link
-        href={
-          balancePayment
-            ? `/customer/status?id=${activeOrderId}&table=${initialTable}`
-            : canReturnToCheckout
-              ? `/customer/cart?table=${initialTable}`
-              : `/customer/status?id=${activeOrderId}&table=${initialTable}`
-        }
+        href={backHref}
         className="back-link"
         aria-disabled={submitting}
+        onMouseEnter={prefetchBack}
+        onFocus={prefetchBack}
+        onTouchStart={prefetchBack}
         onClick={(event) => {
           if (submitting) event.preventDefault();
         }}
       >
         <Icon name="chevron-left" />{" "}
-        {canReturnToCheckout ? "Back to checkout" : "Back to order"}
+        {balancePayment
+          ? "Back to order"
+          : isNewCheckout
+            ? "Back to checkout"
+            : "Back to your orders"}
       </Link>
       <div className="checkout-head">
         <span className="eyebrow">
@@ -971,6 +981,15 @@ export function PaymentClient({
             >
               <Icon name="waiter" className="icon-sm" /> Call a waiter
             </Link>
+            {!balancePayment && order && isAwaitingXenditPayment(order) && (
+              <Link
+                href={`/customer/status?id=${order.id}&table=${initialTable}`}
+                className="btn btn-soft btn-block btn-sm"
+                style={{ marginTop: 8 }}
+              >
+                Manage order
+              </Link>
+            )}
           </div>
         </aside>
       </div>
