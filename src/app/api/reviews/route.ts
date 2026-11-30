@@ -1,5 +1,5 @@
 import { OrderModel, ReviewModel } from "@/lib/models";
-import { getUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { getGuestId } from "@/lib/guest";
 import { getDb } from "@/lib/db";
 
@@ -20,19 +20,8 @@ export async function GET(request: Request) {
       });
     }
 
-    const user = await getUser(request);
-    if (!user) {
-      return Response.json(
-        { error: "Please sign in to continue.", success: false },
-        { status: 401 }
-      );
-    }
-    if (user.role !== "staff" && user.role !== "admin") {
-      return Response.json(
-        { error: "Staff or administrator access is required.", success: false },
-        { status: 403 }
-      );
-    }
+    const auth = await requireAdmin(request);
+    if (auth.error) return auth.error;
 
     return Response.json({
       reviews: await ReviewModel.all(),

@@ -17,6 +17,7 @@
     "migrate:supabase": "node --env-file=.env.migrate.local --experimental-strip-types --experimental-loader ./scripts/test-ts-loader.mjs scripts/migrate-pglite-to-supabase.mjs",
     "test:models-pglite": "node --experimental-strip-types --experimental-loader ./scripts/test-ts-loader.mjs --test scripts/models-pglite.test.mjs",
     "test:orders": "node --experimental-strip-types --experimental-loader ./scripts/test-ts-loader.mjs --test scripts/order-lifecycle.test.mjs scripts/models-pglite.test.mjs",
+    "test:security": "node --experimental-strip-types --experimental-loader ./scripts/test-ts-loader.mjs --test scripts/security-hardening.test.mjs",
     "test:xendit": "node --experimental-strip-types --experimental-loader ./scripts/test-ts-loader.mjs --test scripts/xendit-payment.test.mjs",
     "postinstall": "node scripts/fix-next-dev-debug-stream.js"
   },

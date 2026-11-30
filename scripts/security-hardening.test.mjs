@@ -292,3 +292,81 @@ test("login route locks by username across device rotation and clears both locko
     failedAttempts: 0,
   });
 });
+
+test("admin GET routes reject staff and public settings hides sensitive config", async (t) => {
+  const database = await createBaseDatabase(t, "route-gates");
+  const { hashPassword, UserModel } = await import("../src/lib/models.ts");
+  const { getJwtSecret } = await import("../src/lib/auth.ts");
+  await UserModel.ensureColumns();
+
+  async function insertUser(role, sessionId) {
+    const result = await database
+      .prepare(
+        `INSERT INTO users (name, username, email, role, password_hash, session_id)
+         VALUES (?, ?, ?, ?, ?, ?) RETURNING id`
+      )
+      .run(
+        `${role} routes`,
+        `${role}-routes`,
+        `${role}-routes@example.test`,
+        role,
+        hashPassword("route-test-password"),
+        sessionId
+      );
+    return Number(result.lastInsertRowid);
+  }
+
+  async function tokenFor(userId, role, sessionId) {
+    return new SignJWT({ userId, role, sid: sessionId })
+      .setProtectedHeader({ alg: "HS256" })
+      .setIssuedAt()
+      .sign(new TextEncoder().encode(getJwtSecret()));
+  }
+
+  const staffId = await insertUser("staff", "staff-route-session");
+  const adminId = await insertUser("admin", "admin-route-session");
+  const staffToken = await tokenFor(staffId, "staff", "staff-route-session");
+  const adminToken = await tokenFor(adminId, "admin", "admin-route-session");
+
+  const { GET: getMenu } = await import("../src/app/api/menu/[id]/route.ts");
+  const { GET: getReviews } = await import("../src/app/api/reviews/route.ts");
+  const { GET: getSettings } = await import("../src/app/api/settings/route.ts");
+
+  const menuResponse = await getMenu(
+    new Request("http://localhost/api/menu/1", {
+      headers: { cookie: `auth-staff-token=${staffToken}` },
+    }),
+    { params: Promise.resolve({ id: "1" }) }
+  );
+  assert.equal(menuResponse.status, 403);
+
+  const reviewsResponse = await getReviews(
+    new Request("http://localhost/api/reviews", {
+      headers: { cookie: `auth-staff-token=${staffToken}` },
+    })
+  );
+  assert.equal(reviewsResponse.status, 403);
+
+  const fullResponse = await getSettings(
+    new Request("http://localhost/api/settings")
+  );
+  assert.equal(fullResponse.status, 403);
+
+  const adminResponse = await getSettings(
+    new Request("http://localhost/api/settings", {
+      headers: { cookie: `auth-admin-token=${adminToken}` },
+    })
+  );
+  assert.equal(adminResponse.status, 200);
+  assert.equal((await adminResponse.json()).success, true);
+
+  const publicResponse = await getSettings(
+    new Request("http://localhost/api/settings?scope=public")
+  );
+  assert.equal(publicResponse.status, 200);
+  const publicBody = await publicResponse.json();
+  assert.equal(publicBody.success, true);
+  assert.equal(publicBody.settings.gcash_qr_data_url, undefined);
+  assert.equal(publicBody.settings.wifi_ssid, undefined);
+  assert.ok(Array.isArray(publicBody.settings.weekly_schedule));
+});

@@ -38,7 +38,7 @@ export function CustomerHoursClient() {
 
   const load = useCallback(async () => {
     try {
-      const response = await fetchPortalApi("/api/settings", { cache: "no-store" });
+      const response = await fetchPortalApi("/api/settings?scope=public", { cache: "no-cache" });
       const data = await response.json();
       if (!response.ok || !data.success || !data.settings) {
         throw new Error(data.error || "Unable to load cafe hours.");

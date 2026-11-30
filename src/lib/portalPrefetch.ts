@@ -255,15 +255,12 @@ export function prefetchPortalRouteData(
       orderId > 0
     ) {
       requests = [`/api/orders/${orderId}`];
-      if (path === "/customer/payment") requests.push("/api/settings");
-    } else if (path === "/customer/payment") {
-      requests = ["/api/settings"];
     } else if (path === "/customer/menu" || path === "/customer/cart") {
       requests = ["/api/menu"];
     } else if (path === "/customer/waiter") {
       requests = [`/api/waiter?table=${table}`];
     } else if (path === "/customer/hours") {
-      requests = ["/api/settings"];
+      requests = ["/api/settings?scope=public"];
     }
   } else if (area === "staff") {
     if (path === "/staff") {

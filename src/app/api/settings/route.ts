@@ -97,6 +97,33 @@ export async function GET(request: Request) {
       );
     }
 
+    // Guest pages need hours, not cafe/GCash configuration, Wi-Fi SSID or QR.
+    if (scope === "public") {
+      const ordering = await readOrderingWindow();
+      const today = ordering.schedule.find((day) => day.day === ordering.today);
+      return Response.json(
+        {
+          settings: {
+            opening_time: today?.start || "09:00",
+            last_order_time: today?.last_order ?? "21:00",
+            closing_time: today?.end || "22:00",
+            weekly_schedule: ordering.schedule,
+          },
+          ordering_open: ordering.open,
+          last_order_warning: ordering.last_order_warning,
+          success: true,
+        },
+        {
+          headers: {
+            "Cache-Control": "private, max-age=5, stale-while-revalidate=10",
+          },
+        }
+      );
+    }
+
+    const auth = await requireAdmin(request);
+    if (auth.error) return auth.error;
+
     const body = await cached("settings:full", 10_000, async () =>
       JSON.stringify(await buildSettingsPayload())
     );
@@ -107,7 +134,7 @@ export async function GET(request: Request) {
       },
     });
   } catch (error: unknown) {
-    if (scope === "ordering") {
+    if (scope === "ordering" || scope === "public") {
       console.warn("Ordering status is temporarily unavailable.", error);
       return Response.json(
         { error: "Ordering status is temporarily unavailable.", success: false },

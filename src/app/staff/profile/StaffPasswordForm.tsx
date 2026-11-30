@@ -1,10 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 
 export function StaffPasswordForm() {
-  const router = useRouter();
   const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -27,7 +25,7 @@ export function StaffPasswordForm() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not update your password.");
-      if (data.sign_in_again) router.replace("/login?next=/staff");
+      if (data.sign_in_again) window.location.replace("/login?next=/staff");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not update your password.");
     } finally {

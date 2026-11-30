@@ -228,7 +228,7 @@ export function PortalShell({
         authRedirectingRef.current = true;
         void fetch("/api/auth/login?area=staff", { method: "DELETE" }).finally(
           () => {
-            router.replace("/login?next=/staff&reason=session_expired");
+            window.location.replace("/login?next=/staff&reason=session_expired");
           }
         );
       }
@@ -281,7 +281,7 @@ export function PortalShell({
               : "";
             void fetch(`/api/auth/login?area=${area}`, { method: "DELETE" }).finally(
               () => {
-                router.replace(`/login?next=/${area}${reason}`);
+                window.location.replace(`/login?next=/${area}${reason}`);
               }
             );
             return;
@@ -331,7 +331,7 @@ export function PortalShell({
           ) {
             if (area === "admin") {
               await fetch("/api/auth/login?area=admin", { method: "DELETE" });
-              router.replace("/login?next=/admin");
+              window.location.replace("/login?next=/admin");
               return;
             }
             try {
@@ -350,7 +350,7 @@ export function PortalShell({
                 removeBrowserStorageItem(lastActivityKey);
                 void fetch("/api/auth/login?area=staff", { method: "DELETE" }).finally(
                   () => {
-                    router.replace("/login?next=/staff&reason=session_expired");
+                    window.location.replace("/login?next=/staff&reason=session_expired");
                   }
                 );
                 return;
@@ -594,7 +594,7 @@ export function PortalShell({
     const signOutAdmin = () => {
       removeBrowserStorageItem(activityKey);
       void fetch("/api/auth/login?area=admin", { method: "DELETE" })
-        .finally(() => router.replace("/login?next=/admin"));
+        .finally(() => window.location.replace("/login?next=/admin"));
     };
 
     const signOutStaff = () => {
@@ -602,7 +602,7 @@ export function PortalShell({
       removeBrowserStorageItem(activityKey);
       portalSessionCache.delete(area);
       void fetch("/api/auth/login?area=staff", { method: "DELETE" })
-        .finally(() => router.replace("/login?next=/staff"));
+        .finally(() => window.location.replace("/login?next=/staff"));
     };
 
     const handleStaffIdle = async () => {
@@ -863,7 +863,7 @@ export function PortalShell({
           removeBrowserStorageItem(
             `merrylane:staff:last-activity:${user.username}`
           );
-          router.replace("/login?next=/staff&reason=session_expired");
+          window.location.replace("/login?next=/staff&reason=session_expired");
           return;
         }
         if (data.action === "active" && data.idle_timeout_minutes === 0) {
@@ -1108,7 +1108,7 @@ export function PortalShell({
         `merrylane:${area}:last-activity:${user?.username}`
       );
       portalSessionCache.delete(area);
-      router.push(`/login?next=/${area}`);
+      window.location.replace(`/login?next=/${area}`);
     } catch (error) {
       setLogoutError(
         error instanceof Error ? error.message : "Could not sign out. Please try again."
@@ -1168,7 +1168,7 @@ export function PortalShell({
           `merrylane:staff:last-activity:${user.username}`
         );
       }
-      router.replace("/login?next=/staff");
+      window.location.replace("/login?next=/staff");
     } catch (error: unknown) {
       setUnlockError(
         error instanceof Error ? error.message : "Could not switch accounts. Please try again."
@@ -1241,11 +1241,15 @@ export function PortalShell({
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() =>
-                  router.replace(
-                    `/login?next=${encodeURIComponent(pathname)}&reason=session_conflict`
-                  )
-                }
+                onClick={() => {
+                  void fetch(`/api/auth/login?area=${area}`, {
+                    method: "DELETE",
+                  }).finally(() =>
+                    window.location.replace(
+                      `/login?next=${encodeURIComponent(pathname)}&reason=session_conflict`
+                    )
+                  );
+                }}
               >
                 Go to sign in
               </button>

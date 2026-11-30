@@ -6,9 +6,12 @@ import { invalidateCache } from "@/lib/serverCache";
 import { errorMessage } from "@/lib/errorMessage";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAdmin(request);
+  if (auth.error) return auth.error;
+
   const { id } = await params;
   const item = await MenuItemModel.byId(Number(id));
   if (!item) {
