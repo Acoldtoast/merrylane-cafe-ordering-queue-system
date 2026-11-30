@@ -173,7 +173,7 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
   }
 
   if (faceStatus === "loading") return <PortalPageSkeleton area="staff" />;
-  if (faceStatus === "error") return <main className="card"><p role="alert">Could not check face verification status.</p><button type="button" className="btn btn-primary" onClick={() => { void refreshFaceStatus(); }}>Try again</button></main>;
+  if (faceStatus === "error") return <main className="card"><h1 className="staff-face-check-title">Something went wrong.</h1><p role="alert">We could not check your verification status right now. Please try again in a moment.</p><button type="button" className="btn btn-primary" onClick={() => { void refreshFaceStatus(); }}>Try again</button></main>;
   if (faceStatus === "password") return <main className="card" style={{ maxWidth: 560, margin: "3rem auto", padding: "1.5rem" }}><Suspense fallback={<PortalPageSkeleton area="staff" />}><StaffPasswordChange onChanged={refreshFaceStatus} /></Suspense></main>;
   if (faceStatus === "required" || faceStatus === "unenrolled") {
     return <Suspense fallback={<PortalPageSkeleton area="staff" />}><StaffFaceCheck enrolled={faceStatus === "required"} onVerified={refreshFaceStatus} /></Suspense>;
