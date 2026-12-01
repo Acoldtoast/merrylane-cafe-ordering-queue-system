@@ -10623,7 +10623,7 @@ body.customer-menu-open {
   display: flex;
   flex-direction: column;
   width: min(1120px, calc(100vw - 48px));
-  max-height: min(900px, calc(100dvh - 40px));
+  max-height: calc(100dvh - 24px);
   overflow: hidden;
 }
 .modal-head.account-profile-modal-head {
@@ -10660,7 +10660,7 @@ body.customer-menu-open {
   gap: 14px 18px;
   min-height: 0;
   overflow-y: auto;
-  padding: 19px 22px 22px;
+  padding: 19px 22px 16px;
 }
 .account-profile-sidebar {
   grid-area: profile;
@@ -11551,10 +11551,11 @@ body.customer-menu-open {
   margin: 0;
 }
 .account-profile-actions {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 7px;
-  padding-top: 11px;
+  padding-top: 8px;
   border-top: 1px solid var(--line-soft);
 }
 .account-profile-actions > .eyebrow {
@@ -14116,6 +14117,10 @@ body.customer-menu-open {
 .staff-face-status { display: grid; gap: 8px; margin-top: 14px; padding: 16px; border: 1px solid #e8ded2; border-radius: 14px; background: #faf7f1; }
 .staff-face-status h3, .staff-face-status p { margin: 0; }
 .staff-face-status .btn { justify-self: start; }
+.staff-face-status-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+@media (max-width: 560px) {
+  .staff-face-status-actions { grid-template-columns: 1fr; }
+}
 .staff-face-reset-dialog { width: min(440px, calc(100% - 32px)); margin: auto; padding: 24px; border: 1px solid #e8ded2; border-radius: 18px; background: #fffdfa; color: #30221b; box-shadow: 0 20px 60px rgba(40, 27, 20, .2); }
 .confirm-dialog { width: min(460px, calc(100% - 32px)); margin: auto; padding: 24px; border: 1px solid #e8ded2; border-radius: 18px; background: #fffdfa; color: #30221b; box-shadow: 0 20px 60px rgba(40, 27, 20, .2); }
 .confirm-dialog::backdrop { background: rgba(37, 27, 22, .45); }
@@ -14129,6 +14134,8 @@ body.customer-menu-open {
 .staff-face-reset-heading h3 { margin: 4px 0 0; }
 .staff-face-reset-icon { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; color: #8b5d39; background: #f2e8da; }
 .staff-face-reset-dialog > p { margin: 18px 0 22px; color: #685446; line-height: 1.55; }
+.staff-face-reset-dialog .field { margin: 18px 0 26px; }
+.password-input-toggle-text { padding: 4px 8px; font-size: 12px; font-weight: 700; }
 .staff-face-reset-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 .staff-face-review-dialog { width: min(820px, calc(100% - 32px)); max-height: min(90dvh, 760px); margin: auto; padding: 24px; overflow-y: auto; border: 1px solid #e8ded2; border-radius: 18px; background: #fffdfa; color: #30221b; box-shadow: 0 20px 60px rgba(40, 27, 20, .2); }
 .staff-face-review-dialog::backdrop { background: rgba(37, 27, 22, .45); }
