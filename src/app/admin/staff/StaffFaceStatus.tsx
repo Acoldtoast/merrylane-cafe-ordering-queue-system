@@ -13,6 +13,7 @@ type Status = {
   enrolled: boolean;
   verified_at: string | null;
   expires_at: string | null;
+  override_until: string | null;
 };
 
 type FacePhotos = {
@@ -107,6 +108,12 @@ export function StaffFaceStatus({ userId, name }: { userId: number; name: string
   const [notice, setNotice] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const [allowMode, setAllowMode] = useState<"grant" | "revoke" | null>(null);
+  const [allowPassword, setAllowPassword] = useState("");
+  const [allowError, setAllowError] = useState("");
+  const [showAllowPassword, setShowAllowPassword] = useState(false);
+  const [allowBusy, setAllowBusy] = useState(false);
+  const allowDialog = useRef<HTMLDialogElement>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewError, setReviewError] = useState("");
@@ -122,6 +129,9 @@ export function StaffFaceStatus({ userId, name }: { userId: number; name: string
   useEffect(() => {
     if (confirmOpen && dialog.current && !dialog.current.open) dialog.current.showModal();
   }, [confirmOpen]);
+  useEffect(() => {
+    if (allowMode && allowDialog.current && !allowDialog.current.open) allowDialog.current.showModal();
+  }, [allowMode]);
   useEffect(() => {
     if (reviewOpen && reviewDialog.current && !reviewDialog.current.open) reviewDialog.current.showModal();
   }, [reviewOpen]);
@@ -159,6 +169,40 @@ export function StaffFaceStatus({ userId, name }: { userId: number; name: string
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not reset face check.");
     } finally { setBusy(false); }
+  }
+
+  function openAllow(mode: "grant" | "revoke") {
+    setAllowPassword("");
+    setAllowError("");
+    setShowAllowPassword(false);
+    setError("");
+    setNotice("");
+    setAllowMode(mode);
+  }
+
+  async function submitAllow() {
+    if (!allowMode || !allowPassword || allowBusy) return;
+    setAllowBusy(true);
+    setAllowError("");
+    setNotice("");
+    try {
+      const response = await fetch(`/api/admin/staff/${userId}/face-check`, {
+        method: allowMode === "grant" ? "POST" : "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmation_password: allowPassword }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || "Could not update emergency access.");
+      allowDialog.current?.close();
+      setAllowPassword("");
+      setShowAllowPassword(false);
+      await load();
+      setNotice(allowMode === "grant"
+        ? "Allowed in without a face check until the end of today."
+        : "Emergency access revoked. The face check applies again.");
+    } catch (err) {
+      setAllowError(err instanceof Error ? err.message : "Could not update emergency access.");
+    } finally { setAllowBusy(false); }
   }
 
   async function loadFacePhotos() {
@@ -298,19 +342,50 @@ export function StaffFaceStatus({ userId, name }: { userId: number; name: string
   }
 
   const retakeCount = facePhotoPoses.filter(({ key }) => retakeFiles[key]).length;
-  const label = !status ? "Loading…" : !status.enabled ? "Disabled" : !status.enrolled ? "Face not registered" : status.required ? status.verified_at ? "Expired" : "Not yet verified" : "Verified";
+  const label = !status ? "Loading…" : !status.enabled ? "Disabled" : status.override_until ? "Allowed today" : !status.enrolled ? "Face not registered" : status.required ? status.verified_at ? "Expired" : "Not yet verified" : "Verified";
   return <section className="staff-face-status" aria-labelledby={`face-status-${userId}`}>
     <h3 id={`face-status-${userId}`}>Duty face check</h3>
     <p>Status · <strong>{label}</strong></p>
     {status?.verified_at && <p className="tiny">Last verified: {formatTime(status.verified_at)}{status.enabled && status.expires_at ? ` · Expires: ${formatTime(status.expires_at)}` : ""}</p>}
+    {status?.override_until && <p className="tiny">Allowed in without a face check until {formatTime(status.override_until)}.</p>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    {status?.enrolled && <button type="button" className="btn btn-outline btn-sm" onClick={() => void loadFacePhotos()}>
-      Review registered face
-    </button>}
-    <button type="button" className="btn btn-outline btn-sm" onClick={() => setConfirmOpen(true)} disabled={busy || !status?.verified_at}>
-      {busy ? "Resetting…" : "Reset face check"}
-    </button>
+    <div className="staff-face-status-actions">
+      {status?.enrolled && <button type="button" className="btn btn-outline btn-sm" onClick={() => void loadFacePhotos()}>
+        Review registered face
+      </button>}
+      <button type="button" className="btn btn-outline btn-sm" onClick={() => setConfirmOpen(true)} disabled={busy || !status?.verified_at}>
+        {busy ? "Resetting…" : "Reset face check"}
+      </button>
+      {status?.enabled && <button type="button" className="btn btn-outline btn-sm" onClick={() => openAllow(status.override_until ? "revoke" : "grant")} disabled={allowBusy}>
+        {allowBusy ? "Confirming…" : status.override_until ? "Revoke today's access" : "Let them in for today"}
+      </button>}
+    </div>
+    {allowMode && <dialog ref={allowDialog} className="staff-face-reset-dialog" role="alertdialog" aria-labelledby="face-allow-title" aria-describedby="face-allow-description" onClose={() => { setAllowMode(null); setAllowPassword(""); setShowAllowPassword(false); }}>
+      <div className="staff-face-reset-heading">
+        <span className="staff-face-reset-icon"><Icon name="alert" size={21} /></span>
+        <div><span className="eyebrow">Emergency access</span><h3 id="face-allow-title">{allowMode === "grant" ? "Let them in for today?" : "Revoke today's access?"}</h3></div>
+      </div>
+      <p id="face-allow-description">{allowMode === "grant"
+        ? "They can sign in without a face check until the end of today. Use this only if they cannot complete the face check."
+        : "The usual face-check rules will apply again, including to an open staff session."}</p>
+      {allowError && <p role="alert">{allowError}</p>}
+      <div className="field">
+        <label className="label" htmlFor="face-allow-password">Your administrator password</label>
+        <div className="password-input-control">
+          <input id="face-allow-password" className="input" type={showAllowPassword ? "text" : "password"} autoComplete="current-password" autoFocus value={allowPassword} onChange={(event) => setAllowPassword(event.target.value)} required />
+          <button type="button" className="password-input-toggle password-input-toggle-text" onClick={() => setShowAllowPassword((shown) => !shown)} aria-label={showAllowPassword ? "Hide administrator password" : "Show administrator password"} aria-pressed={showAllowPassword}>
+            {showAllowPassword ? "Hide" : "Show"}
+          </button>
+        </div>
+      </div>
+      <div className="staff-face-reset-actions">
+        <button type="button" className="btn btn-outline" disabled={allowBusy} onClick={() => allowDialog.current?.close()}>Cancel</button>
+        <button type="button" className="btn btn-primary" disabled={allowBusy || !allowPassword} onClick={() => void submitAllow()}>
+          {allowBusy ? "Confirming…" : allowMode === "grant" ? "Allow for today" : "Revoke access"}
+        </button>
+      </div>
+    </dialog>}
     {confirmOpen && <dialog ref={dialog} className="staff-face-reset-dialog" role="alertdialog" aria-labelledby="face-reset-title" aria-describedby="face-reset-description" onClose={() => setConfirmOpen(false)}>
       <div className="staff-face-reset-heading">
         <span className="staff-face-reset-icon"><Icon name="alert" size={21} /></span>

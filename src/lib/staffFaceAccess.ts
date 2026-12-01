@@ -20,6 +20,10 @@ function ensureFaceTables() {
         user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
         token TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS staff_face_duty_overrides (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        until TIMESTAMPTZ NOT NULL
+      );
       ALTER TABLE staff_face_duty_resets ADD COLUMN IF NOT EXISTS revoked_session_id TEXT`);
     })().catch((error) => { setups.delete(db); throw error; });
     setups.set(db, setup);
@@ -53,7 +57,7 @@ export async function faceDutySettings() {
 
 export async function staffFaceAccess(userId: number, includeDisabled = false) {
   const settings = await faceDutySettings();
-  if (!settings.enabled && !includeDisabled) return { enabled: false, required: false, enrolled: false, verifiedAt: null, expiresAt: null };
+  if (!settings.enabled && !includeDisabled) return { enabled: false, required: false, enrolled: false, verifiedAt: null, expiresAt: null, overrideUntil: null };
   await ensureFaceTables();
   const identity = await getDb().prepare(
     "SELECT encrypted_images FROM staff_identity_registrations WHERE user_id = ? AND status = 'verified'"
@@ -64,20 +68,38 @@ export async function staffFaceAccess(userId: number, includeDisabled = false) {
      LEFT JOIN staff_face_duty_checks AS checks ON checks.user_id = target.user_id
      LEFT JOIN staff_face_duty_resets AS resets ON resets.user_id = target.user_id`
   ).get(userId) as { verified_at: string | Date | null; enrollment_hash: string | null; reset_token: string | null };
+  const override = await getDb().prepare(
+    "SELECT until FROM staff_face_duty_overrides WHERE user_id = ?"
+  ).get(userId) as { until: string | Date } | undefined;
+  const overrideUntil = override
+    ? (override.until instanceof Date ? override.until.toISOString() : override.until)
+    : null;
+  const now = Date.now();
+  const activeOverride = overrideUntil && Date.parse(overrideUntil) > now ? overrideUntil : null;
   const hash = identity ? createHash("sha256").update(identity.encrypted_images).digest("hex") : null;
   const verifiedAt = check.verified_at && hash === check.enrollment_hash
     ? (check.verified_at instanceof Date ? check.verified_at.toISOString() : check.verified_at)
     : null;
   return {
     enabled: settings.enabled,
-    required: settings.enabled && staffFaceCheckRequired({ enrolled: !!identity, verifiedAt, overrideUntil: null, dutyHours: settings.hours }),
+    required: settings.enabled && staffFaceCheckRequired({ enrolled: !!identity, verifiedAt, overrideUntil: activeOverride, dutyHours: settings.hours, now }),
     enrolled: !!identity,
     verifiedAt,
     expiresAt: verifiedAt && Number.isFinite(Date.parse(verifiedAt)) ? new Date(Date.parse(verifiedAt) + settings.hours * 3600000).toISOString() : null,
+    overrideUntil: activeOverride,
     identity: identity?.encrypted_images,
     hash,
     resetToken: check.reset_token ?? "",
   };
+}
+
+export async function setStaffFaceOverride(userId: number, until: string | null) {
+  await ensureFaceTables();
+  const result = until
+    ? await getDb().prepare(`INSERT INTO staff_face_duty_overrides (user_id, until) VALUES (?, ?)
+        ON CONFLICT (user_id) DO UPDATE SET until = EXCLUDED.until`).run(userId, until)
+    : await getDb().prepare("DELETE FROM staff_face_duty_overrides WHERE user_id = ? AND until > CURRENT_TIMESTAMP").run(userId);
+  return result.changes > 0;
 }
 
 export async function resetStaffFaceCheck(userId: number) {

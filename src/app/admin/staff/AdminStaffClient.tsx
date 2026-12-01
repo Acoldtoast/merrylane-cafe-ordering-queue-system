@@ -1446,51 +1446,6 @@ export function AdminStaffClient() {
                   </div>
                   {viewingProfile.role === "staff" && <StaffExistingIdentity key={`identity-${viewingProfile.id}`} userId={viewingProfile.id} name={viewingProfile.name} />}
                   {viewingProfile.role === "staff" && <StaffFaceStatus key={`face-status-${viewingProfile.id}`} userId={viewingProfile.id} name={viewingProfile.name} />}
-                  <div className="account-profile-actions">
-                    <span className="eyebrow">Account actions</span>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => openEdit(viewingProfile)}
-                    >
-                      <Icon name="edit" size={16} />
-                      Edit account
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      onClick={() => openAccountAction(viewingProfile, "reset-password")}
-                    >
-                      <Icon name="lock" size={16} />
-                      Reset password
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      onClick={() =>
-                        openAccountAction(
-                          viewingProfile,
-                          viewingProfile.is_active === 0 ? "activate" : "deactivate"
-                        )
-                      }
-                    >
-                      <Icon
-                        name={viewingProfile.is_active === 0 ? "check" : "x"}
-                        size={16}
-                      />
-                      {viewingProfile.is_active === 0
-                        ? "Activate account"
-                        : "Deactivate account"}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger"
-                      onClick={() => openAccountAction(viewingProfile, "remove")}
-                    >
-                      <Icon name="trash" size={16} />
-                      Remove account
-                    </button>
-                  </div>
                 </div>
                 <div
                   className="staff-day-details"
@@ -1693,6 +1648,51 @@ export function AdminStaffClient() {
                     </>
                   ) : null}
                 </div>
+              </div>
+              <div className="account-profile-actions">
+                <span className="eyebrow">Account actions</span>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => openEdit(viewingProfile)}
+                >
+                  <Icon name="edit" size={16} />
+                  Edit account
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => openAccountAction(viewingProfile, "reset-password")}
+                >
+                  <Icon name="lock" size={16} />
+                  Reset password
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() =>
+                    openAccountAction(
+                      viewingProfile,
+                      viewingProfile.is_active === 0 ? "activate" : "deactivate"
+                    )
+                  }
+                >
+                  <Icon
+                    name={viewingProfile.is_active === 0 ? "check" : "x"}
+                    size={16}
+                  />
+                  {viewingProfile.is_active === 0
+                    ? "Activate account"
+                    : "Deactivate account"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={() => openAccountAction(viewingProfile, "remove")}
+                >
+                  <Icon name="trash" size={16} />
+                  Remove account
+                </button>
               </div>
               <section className="staff-daily-history" aria-labelledby="staff-history-title">
                 <div className="staff-daily-history-head">

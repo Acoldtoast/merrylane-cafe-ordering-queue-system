@@ -15,6 +15,7 @@
     "test:database-routing": "node --experimental-strip-types --experimental-loader ./scripts/test-ts-loader.mjs --test scripts/database-routing.test.mjs",
     "migrate:supabase:check": "node --experimental-strip-types --experimental-loader ./scripts/test-ts-loader.mjs scripts/migrate-pglite-to-supabase.mjs --dry-run",
     "migrate:supabase": "node --env-file=.env.migrate.local --experimental-strip-types --experimental-loader ./scripts/test-ts-loader.mjs scripts/migrate-pglite-to-supabase.mjs",
+    "migrate:supabase:merge": "node --env-file=.env.migrate.local --experimental-strip-types --experimental-loader ./scripts/test-ts-loader.mjs scripts/migrate-pglite-to-supabase.mjs --merge",
     "test:models-pglite": "node --experimental-strip-types --experimental-loader ./scripts/test-ts-loader.mjs --test scripts/models-pglite.test.mjs",
     "test:orders": "node --experimental-strip-types --experimental-loader ./scripts/test-ts-loader.mjs --test scripts/order-lifecycle.test.mjs scripts/models-pglite.test.mjs",
     "test:security": "node --experimental-strip-types --experimental-loader ./scripts/test-ts-loader.mjs --test scripts/security-hardening.test.mjs",
