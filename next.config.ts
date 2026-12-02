@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Keep production builds separate from the dev server's streaming artifacts.
-  distDir: process.env.NODE_ENV === "production" ? ".next-production" : ".next",
+distDir: process.env.VERCEL || process.env.NODE_ENV !== "production" ? ".next" : ".next-production",
   // Phones and laptops on the cafe Wi-Fi load dev assets from the server's LAN
   // IP. Next.js matches hostname labels only; ports and partial wildcards fail.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "localhost", "127.0.0.1"],
